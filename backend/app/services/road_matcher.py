@@ -3,10 +3,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import geopandas as gpd
-import networkx as nx
-import osmnx as ox
-from shapely.geometry import Point
 
 
 class RoadMatcher:
@@ -21,24 +17,26 @@ class RoadMatcher:
         features_path: str | Path | None = None,
     ):
         self.graph_path = Path(graph_path)
+        self.features_path = Path(features_path) if features_path else None
+        self.graph = None
+        self.features = None
+        self._load_attempted = False
+
+    def _ensure_loaded(self) -> None:
+        if self._load_attempted:
+            return
+        self._load_attempted = True
 
         if not self.graph_path.exists():
-            raise FileNotFoundError(
-                f"Road network not found: {self.graph_path}"
-            )
+            raise FileNotFoundError(f"Road network not found: {self.graph_path}")
 
+        import osmnx as ox
         self.graph = ox.load_graphml(self.graph_path)
 
-        self.features = None
-
-        if features_path:
-            self.features_path = Path(features_path)
-
+        if self.features_path:
             if not self.features_path.exists():
-                raise FileNotFoundError(
-                    f"Road features not found: {self.features_path}"
-                )
-
+                raise FileNotFoundError(f"Road features not found: {self.features_path}")
+            import geopandas as gpd
             self.features = gpd.read_file(self.features_path)
 
     def match(
@@ -52,6 +50,11 @@ class RoadMatcher:
 
         if not (-180 <= longitude <= 180):
             raise ValueError("Invalid longitude")
+
+        self._ensure_loaded()
+        import geopandas as gpd
+        import osmnx as ox
+        from shapely.geometry import Point
 
         # Find nearest OSM road edge.
         u, v, key = ox.distance.nearest_edges(

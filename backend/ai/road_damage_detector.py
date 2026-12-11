@@ -93,10 +93,9 @@ class RoadDamageDetector:
         self.last_timing_ms: dict[str, float] = {}
         self.last_inference_sizes: list[int] = []
         self.class_names: dict[int, str] = {}
+        self._model_load_attempted = False
         if not self.model_path.is_file():
             self.model_error = f"YOLO26 checkpoint not found: {self.model_path}"
-        else:
-            self._load_model()
 
     @classmethod
     def validate_class_mapping(cls, names) -> None:
@@ -125,6 +124,9 @@ class RoadDamageDetector:
                 )
 
     def _load_model(self) -> None:
+        if self._model_load_attempted:
+            return
+        self._model_load_attempted = True
         try:
             from ultralytics import YOLO
 
@@ -149,6 +151,8 @@ class RoadDamageDetector:
                 source_image.verify()
         except Exception as exc:
             raise ValueError(f"Invalid image file {image}: {exc}") from exc
+        if self.model is None and self.model_path.is_file():
+            self._load_model()
         if self.model is None:
             raise RuntimeError(self.model_error or "YOLO26 model is unavailable")
 
